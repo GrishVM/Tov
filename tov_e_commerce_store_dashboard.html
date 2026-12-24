@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tov — Digital Books, Products & Merchant Dashboard</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- Chart.js for Monthly Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- SheetJS for Excel (.xlsx) & CSV Export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            tovBg: '#FFFDF9',
+            tovCard: '#FFFFFF',
+            tovCoral: '#FF5A36',
+            tovAmber: '#FFB703',
+            tovTeal: '#00B4D8',
+            tovInk: '#1A1A2E',
+          },
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FFFDF9;
+      color: #1A1A2E;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #FFF5EB; }
+    ::-webkit-scrollbar-thumb { background: #FF5A36; border-radius: 9999px; }
+
+    /* Protected DRM Reader Styles */
+    .drm-protected {
+      user-select: none;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      position: relative;
+      overflow: hidden;
+    }
+    .drm-watermark-grid {
+      position: absolute;
+      inset: -50%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 48px;
+      transform: rotate(-28deg);
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0.14;
+      font-weight: 800;
+      font-size: 13px;
+      color: #FF5A36;
+      text-align: center;
+    }
+
+    /* Smooth animations */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-float { animation: floatSlow 4s ease-in-out infinite; }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-slide-up { animation: slideUp 0.25s ease-out forwards; }
+
+    /* Print protection for DRM reader */
+    @media print {
+      .drm-protected { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-tovBg text-tovInk min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed top-20 right-4 z-[90] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b-2 border-orange-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <button onclick="switchTab('storefront')" class="flex items-center gap-2.5 group focus:outline-none">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-tovCoral via-orange-500 to-tovAmber flex items-center justify-center shadow-md shadow-orange-200 group-hover:scale-105 transition">
+          <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6h16" />
+            <path d="M12 6v13" />
+            <circle cx="17.5" cy="16.5" r="2.5" fill="#00B4D8" stroke="#FFFFFF" stroke-width="1.5" />
+          </svg>
+        </div>
+        <div class="text-left">
+          <span class="font-display font-extrabold text-2xl tracking-tight text-tovInk leading-none block">Tov<span class="text-tovCoral">.</span></span>
+          <span class="hidden sm:block text-[10px] font-bold uppercase tracking-wider text-tovTeal">Bright Digital Store</span>
+        </div>
+      </button>
+
+      <!-- Center Dual Mode Tabs -->
+      <nav class="flex items-center bg-orange-50/90 p-1 rounded-2xl border border-orange-100">
+        <button id="tab-storefront" onclick="switchTab('storefront')" class="px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-tovCoral text-white shadow-sm">
+          <i class="fa-solid fa-store mr-1.5"></i><span class="hidden xs:inline">Storefront</span>
+        </button>
+        <button id="tab-library" onclick="switchTab('library')" class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-tovInk hover:text-tovCoral">
+          <i class="fa-solid fa-lock mr-1.5"></i><span class="hidden md:inline">My Library</span>
+        </button>
+        <button id="tab-admin" onclick="switchTab('admin')" class="px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-tovInk hover:text-tovCoral relative" title="Tov Portal">
+          <i class="fa-solid fa-compass mr-1.5"></i><span class="hidden xs:inline">Hub</span>
+          <span id="nav-notif-dot" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-tovTeal text-white text-[10px] font-extrabold flex items-center justify-center shadow">0</span>
+        </button>
+      </nav>
+
+      <!-- Right Actions: Contact + Cart -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <a href="tel:7600021889" class="hidden lg:flex items-center gap-2 px-3.5 py-2 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-900 text-xs font-bold hover:bg-cyan-100 transition">
+          <i class="fa-solid fa-phone-volume text-tovTeal"></i>
+          <span>7600021889</span>
+        </a>
+
+        <!-- Notification Bell (opens Admin Notifications) -->
+        <button onclick="openNotificationsPanel()" class="relative w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 transition flex items-center justify-center" title="Payment Notifications">
+          <i class="fa-solid fa-bell"></i>
+          <span id="bell-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-tovCoral text-white text-[10px] font-extrabold flex items-center justify-center border-2 border-white">0</span>
+        </button>
+
+        <!-- Cart Button -->
+        <button onclick="toggleCart(true)" class="relative flex items-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl bg-tovInk text-white font-bold text-xs sm:text-sm hover:bg-tovCoral transition shadow-md">
+          <i class="fa-solid fa-bag-shopping"></i>
+          <span class="hidden sm:inline">Cart</span>
+          <span id="cart-count-badge" class="min-w-[20px] h-5 px-1.5 rounded-full bg-tovAmber text-tovInk text-[11px] font-extrabold flex items-center justify-center">0</span>
+        </button>
+
+        <!-- Discreet Staff / Portal Button (renamed so customers don't recognize it as Owner Login) -->
+        <button id="header-owner-btn" onclick="switchTab('admin')" class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-orange-50 border-2 border-orange-200 text-tovCoral font-bold text-xs hover:bg-tovCoral hover:text-white transition shadow-sm" title="Internal Portal">
+          <i id="header-owner-icon" class="fa-solid fa-fingerprint"></i>
+          <span id="header-owner-label" class="hidden md:inline">Portal</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT WRAPPER -->
+  <main class="flex-grow">
+
+    <!-- ==================== 1. CUSTOMER STOREFRONT VIEW ==================== -->
+    <section id="view-storefront" class="block">
+      <!-- Bright, Bold Hero Banner -->
+      <div class="relative overflow-hidden bg-gradient-to-br from-[#FFF4E8] via-[#FFFFFF] to-[#E6F9FD] border-b border-orange-100">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
+          <div class="grid lg:grid-cols-12 gap-10 items-center">
+            <div class="lg:col-span-7 space-y-6">
+              <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border-2 border-tovAmber/50 shadow-sm text-xs font-extrabold text-tovInk uppercase tracking-wide">
+                <span class="w-2.5 h-2.5 rounded-full bg-tovCoral animate-pulse"></span>
+                Instant Encrypted Delivery • UPI & QR Ready
+              </div>
+              <h1 class="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-tovInk leading-[1.1]">
+                Bold Ideas & <span class="text-transparent bg-clip-text bg-gradient-to-r from-tovCoral to-orange-500">Digital Books</span> Built Only for You.
+              </h1>
+              <p class="text-base sm:text-lg text-slate-600 max-w-2xl leading-relaxed">
+                Welcome to <strong class="text-tovInk">Tov</strong>! Shop DRM-protected digital books, high-impact templates, and curated upcoming products. Pay seamlessly via UPI, QR Code, or Cards with bank-compliant verification.
+              </p>
+              <div class="flex flex-wrap items-center gap-3 pt-2">
+                <button onclick="document.getElementById('catalog-section').scrollIntoView({behavior:'smooth'})" class="px-6 py-3.5 rounded-2xl bg-tovCoral text-white font-display font-bold text-sm sm:text-base shadow-lg shadow-orange-200 hover:bg-orange-600 hover:-translate-y-0.5 transition flex items-center gap-2">
+                  Explore Store <i class="fa-solid fa-arrow-down"></i>
+                </button>
+                <button onclick="switchTab('library')" class="px-6 py-3.5 rounded-2xl bg-white border-2 border-tovTeal text-tovInk font-display font-bold text-sm sm:text-base hover:bg-cyan-50 transition flex items-center gap-2">
+                  <i class="fa-solid fa-shield-halved text-tovTeal"></i> Open My Encrypted Library
+                </button>
+              </div>
+              <div class="flex flex-wrap items-center gap-6 pt-4 text-xs sm:text-sm font-semibold text-slate-600">
+                <span class="flex items-center gap-2"><i class="fa-solid fa-lock text-tovCoral"></i> Anti-Share Buyer Watermark</span>
+                <span class="flex items-center gap-2"><i class="fa-solid fa-bolt text-tovAmber"></i> Instant License Key</span>
+                <span class="flex items-center gap-2"><i class="fa-solid fa-headset text-tovTeal"></i> Helpline: 7600021889</span>
+              </div>
+            </div>
+
+            <!-- Vibrant Hero Feature Card -->
+            <div class="lg:col-span-5 relative">
+              <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl shadow-orange-100 border-2 border-orange-100 animate-float">
+                <div class="flex items-center justify-between mb-5">
+                  <span class="px-3 py-1 rounded-full bg-cyan-50 text-cyan-800 text-xs font-extrabold border border-cyan-200">
+                    <i class="fa-solid fa-shield-cat mr-1"></i> Tov DRM Shield
+                  </span>
+                  <span class="text-xs font-bold text-slate-400">Buyer-Only Copy</span>
+                </div>
+                <div class="rounded-2xl bg-gradient-to-br from-tovCoral via-orange-500 to-tovAmber p-6 text-white mb-5 shadow-md">
+                  <div class="text-xs uppercase font-bold tracking-wider opacity-90 mb-1">Featured Bestseller</div>
+                  <div class="font-display text-2xl font-extrabold mb-2">The Bright Creator's Playbook</div>
+                  <p class="text-xs opacity-95 leading-relaxed mb-4">Encrypted PDF & Interactive Reader locked strictly to your email & phone number.</p>
+                  <div class="flex items-center justify-between">
+                    <span class="font-display text-2xl font-extrabold">₹499</span>
+                    <span class="px-3 py-1 rounded-lg bg-white/20 text-xs font-bold backdrop-blur">No Sharing Allowed</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-3 text-xs font-semibold text-slate-600 bg-orange-50 p-3 rounded-xl">
+                  <i class="fa-solid fa-circle-check text-emerald-500 text-base"></i>
+                  <span>Pay easily via <strong class="text-tovInk">UPI QR Code</strong>. Every order triggers an instant thank-you message & encrypted pass!</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Product Catalog Section -->
+      <div id="catalog-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+          <div>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-tovTeal">Curated Collection</span>
+            <h2 class="font-display text-3xl sm:text-4xl font-extrabold text-tovInk mt-1">Shop Tov Products</h2>
+          </div>
+
+          <!-- Category Filter Pills -->
+          <div id="category-filters" class="flex flex-wrap gap-2">
+            <button data-cat="All" class="cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-tovInk text-white shadow-sm transition">All</button>
+            <button data-cat="Digital Book" class="cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-white border border-slate-200 text-tovInk hover:border-tovCoral transition">
+              <i class="fa-solid fa-book-bookmark text-tovCoral mr-1"></i>Digital Books (DRM)
+            </button>
+            <button data-cat="Digital Product" class="cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-white border border-slate-200 text-tovInk hover:border-tovTeal transition">
+              <i class="fa-solid fa-wand-magic-sparkles text-tovTeal mr-1"></i>Digital Products
+            </button>
+            <button data-cat="Upcoming / Other" class="cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-white border border-slate-200 text-tovInk hover:border-tovAmber transition">
+              <i class="fa-solid fa-box-open text-tovAmber mr-1"></i>Upcoming / Physical
+            </button>
+          </div>
+        </div>
+
+        <!-- Product Grid -->
+        <div id="product-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- Dynamically populated by JS -->
+        </div>
+      </div>
+
+      <!-- Trust & Contact Banner -->
+      <div class="bg-gradient-to-r from-tovTeal to-cyan-600 text-white py-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div>
+            <h3 class="font-display text-2xl sm:text-3xl font-extrabold">Need Help Choosing or Paying?</h3>
+            <p class="text-cyan-50 text-sm sm:text-base mt-1">Call/WhatsApp Tov directly or use our bright 24/7 AI Helpline in the bottom-right corner.</p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <a href="tel:7600021889" class="px-6 py-3 rounded-2xl bg-white text-cyan-800 font-display font-bold shadow-lg hover:bg-amber-50 transition flex items-center gap-2">
+              <i class="fa-solid fa-phone"></i> 7600021889
+            </a>
+            <button onclick="toggleChat(true)" class="px-6 py-3 rounded-2xl bg-tovAmber text-tovInk font-display font-bold shadow-lg hover:bg-amber-400 transition flex items-center gap-2">
+              <i class="fa-solid fa-robot"></i> Chat with Tov AI
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. MY ENCRYPTED LIBRARY VIEW ==================== -->
+    <section id="view-library" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div>
+          <span class="px-3 py-1 rounded-full bg-orange-100 text-tovCoral text-xs font-extrabold uppercase tracking-wider">DRM Protected Vault</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-extrabold text-tovInk mt-2">My Encrypted Library</h2>
+          <p class="text-slate-600 text-sm mt-1">All digital books and files purchased from Tov are cryptographically bound to your email & phone number. Sharing is disabled.</p>
+        </div>
+        <button onclick="switchTab('storefront')" class="px-5 py-2.5 rounded-xl bg-tovInk text-white font-bold text-sm hover:bg-tovCoral transition self-start">
+          + Browse More Books
+        </button>
+      </div>
+
+      <div id="library-grid" class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Populated dynamically from orders -->
+      </div>
+    </section>
+
+    <!-- ==================== 3. OWNER / ADMIN DASHBOARD VIEW ==================== -->
+    <section id="view-admin" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-8">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold uppercase tracking-wider mb-2">
+            <i class="fa-solid fa-crown"></i> Tov Merchant Hub
+          </div>
+          <h2 class="font-display text-3xl sm:text-4xl font-extrabold text-tovInk">Owner Dashboard & Analytics</h2>
+        </div>
+
+        <!-- Admin Sub-navigation -->
+        <div class="flex flex-wrap gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
+          <button onclick="switchAdminTab('analytics')" id="atab-analytics" class="admin-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-tovCoral text-white transition"><i class="fa-solid fa-chart-line mr-1"></i>Analysis</button>
+          <button onclick="switchAdminTab('customers')" id="atab-customers" class="admin-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-tovInk hover:bg-orange-50 transition"><i class="fa-solid fa-file-excel text-emerald-600 mr-1"></i>Customers & Excel</button>
+          <button onclick="switchAdminTab('products')" id="atab-products" class="admin-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-tovInk hover:bg-orange-50 transition">Products</button>
+          <button onclick="switchAdminTab('payments')" id="atab-payments" class="admin-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-tovInk hover:bg-orange-50 transition">Payment Collect</button>
+          <button onclick="switchAdminTab('notifications')" id="atab-notifications" class="admin-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-tovInk hover:bg-orange-50 transition relative">
+            Notifications <span id="atab-notif-count" class="ml-1 px-1.5 py-0.5 rounded-full bg-tovTeal text-white text-[10px]">0</span>
+          </button>
+          <button onclick="lockOwnerDashboard()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-rose-600 hover:bg-rose-50 transition">
+            <i class="fa-solid fa-right-from-bracket mr-1"></i>Lock
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB-PANEL 1: MONTHLY ANALYTICS -->
+      <div id="admin-analytics" class="space-y-6">
+        <div class="grid sm:grid-cols-3 gap-5">
+          <div class="bg-white rounded-3xl p-6 border-2 border-orange-100 shadow-sm">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Monthly Revenue</div>
+            <div id="kpi-revenue" class="font-display text-3xl font-extrabold text-tovInk mt-2">₹0</div>
+            <div class="text-xs font-bold text-emerald-600 mt-1"><i class="fa-solid fa-arrow-trend-up mr-1"></i>Live Storefront + History</div>
+          </div>
+          <div class="bg-white rounded-3xl p-6 border-2 border-cyan-100 shadow-sm">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Total Orders</div>
+            <div id="kpi-orders" class="font-display text-3xl font-extrabold text-tovInk mt-2">0</div>
+            <div class="text-xs font-bold text-tovTeal mt-1"><i class="fa-solid fa-bag-shopping mr-1"></i>Verified Demo Orders</div>
+          </div>
+          <div class="bg-white rounded-3xl p-6 border-2 border-amber-100 shadow-sm">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Avg. Order Value</div>
+            <div id="kpi-aov" class="font-display text-3xl font-extrabold text-tovInk mt-2">₹0</div>
+            <div class="text-xs font-bold text-amber-600 mt-1"><i class="fa-solid fa-coins mr-1"></i>Per Customer Checkout</div>
+          </div>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-8 bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+            <h3 class="font-display font-extrabold text-lg text-tovInk mb-4">Monthly Revenue Trend (₹)</h3>
+            <div class="h-64 relative"><canvas id="revenueChart"></canvas></div>
+          </div>
+          <div class="lg:col-span-4 bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+            <h3 class="font-display font-extrabold text-lg text-tovInk mb-4">Sales by Category</h3>
+            <div class="h-64 relative"><canvas id="categoryChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+            <h3 class="font-display font-extrabold text-lg text-tovInk">Recent Transactions</h3>
+            <button onclick="switchAdminTab('customers')" class="text-xs font-bold text-tovCoral hover:underline">Open Full Excel Table →</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-orange-50/70 text-[11px] uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-5 py-3">Customer</th>
+                  <th class="px-5 py-3">Contact</th>
+                  <th class="px-5 py-3">Items</th>
+                  <th class="px-5 py-3">Total</th>
+                  <th class="px-5 py-3">Method</th>
+                  <th class="px-5 py-3">License</th>
+                  <th class="px-5 py-3">Date</th>
+                </tr>
+              </thead>
+              <tbody id="transactions-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PANEL 2: CUSTOMERS & EXCEL EXPORT -->
+      <div id="admin-customers" class="hidden space-y-5">
+        <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <input id="customer-search-input" oninput="renderCustomerOrdersTable()" type="text" placeholder="Search name, phone, email, city..." class="px-4 py-2.5 rounded-xl border border-slate-300 focus:border-tovCoral focus:outline-none text-xs sm:text-sm w-64" />
+            <span class="text-xs font-bold text-slate-500">Showing <strong id="customer-count-display" class="text-tovInk">0</strong> orders</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="exportOrdersToExcel()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700 transition flex items-center gap-2 shadow-sm">
+              <i class="fa-solid fa-file-excel"></i> Download Excel (.xlsx)
+            </button>
+            <button onclick="exportOrdersToCSV()" class="px-4 py-2.5 rounded-xl bg-tovInk text-white font-bold text-xs hover:bg-slate-800 transition flex items-center gap-2">
+              <i class="fa-solid fa-file-csv"></i> Download CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm whitespace-nowrap">
+              <thead class="bg-emerald-50/70 text-[11px] uppercase tracking-wider text-slate-600">
+                <tr>
+                  <th class="px-4 py-3">Order ID</th>
+                  <th class="px-4 py-3">Date</th>
+                  <th class="px-4 py-3">Name</th>
+                  <th class="px-4 py-3">Phone</th>
+                  <th class="px-4 py-3">Email</th>
+                  <th class="px-4 py-3">City / State</th>
+                  <th class="px-4 py-3">Items</th>
+                  <th class="px-4 py-3">Total</th>
+                  <th class="px-4 py-3">Method</th>
+                  <th class="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody id="customer-orders-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PANEL 3: PRODUCTS CRUD -->
+      <div id="admin-products" class="hidden grid lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+          <h3 id="product-form-title" class="font-display font-extrabold text-lg text-tovInk mb-4">Add New Product / Replace Upcoming Slot</h3>
+          <form id="product-form" onsubmit="saveProduct(event)" class="space-y-3">
+            <input type="hidden" id="edit-product-id" />
+            <input id="p-name" type="text" required placeholder="Product Name" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+            <div class="grid grid-cols-2 gap-3">
+              <select id="p-category" class="px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none">
+                <option value="Digital Book">Digital Book</option>
+                <option value="Digital Product">Digital Product</option>
+                <option value="Upcoming / Other">Upcoming / Other</option>
+              </select>
+              <select id="p-status" class="px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none">
+                <option value="Active">Active</option>
+                <option value="Coming Soon">Coming Soon</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <input id="p-price" type="number" min="0" required placeholder="Price (₹)" class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+              <input id="p-stock" type="number" min="0" required placeholder="Stock Qty" class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+            </div>
+            <textarea id="p-desc" rows="3" required placeholder="Short product description..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none"></textarea>
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <input id="p-encrypted" type="checkbox" checked class="w-4 h-4 accent-tovCoral" />
+              Enable DRM Encrypted Buyer-Only Reader
+            </label>
+            <div class="flex gap-2 pt-1">
+              <button type="submit" class="flex-1 py-2.5 rounded-xl bg-tovCoral text-white font-bold text-xs hover:bg-orange-600 transition">Save Product to Storefront</button>
+              <button type="button" onclick="resetProductForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200 transition">Clear</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100">
+            <h3 class="font-display font-extrabold text-lg text-tovInk">All Storefront Products</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-orange-50/70 text-[11px] uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-5 py-3">Name</th>
+                  <th class="px-5 py-3">Category</th>
+                  <th class="px-5 py-3">Price</th>
+                  <th class="px-5 py-3">Stock</th>
+                  <th class="px-5 py-3">Protection</th>
+                  <th class="px-5 py-3">Status</th>
+                  <th class="px-5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-products-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PANEL 4: PAYMENT COLLECTION SETTINGS -->
+      <div id="admin-payments" class="hidden max-w-2xl bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm">
+        <h3 class="font-display font-extrabold text-xl text-tovInk mb-1">Bank & UPI Payment Collection</h3>
+        <p class="text-xs text-slate-500 mb-5">Updates the UPI ID and QR code displayed to customers at checkout.</p>
+        <form onsubmit="savePaymentSettings(event)" class="grid sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Account Holder Name</label>
+            <input id="set-holder" type="text" required class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Bank Name</label>
+            <input id="set-bank" type="text" required class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">IFSC Code</label>
+            <input id="set-ifsc" type="text" required class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:border-tovCoral focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Bank Account Number</label>
+            <input id="set-account" type="text" required class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Merchant UPI ID</label>
+            <input id="set-upi" type="text" required placeholder="yourname@upi" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Support / Alert Phone</label>
+            <input id="set-phone" type="text" required class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2 pt-2">
+            <button type="submit" class="px-6 py-3 rounded-xl bg-tovCoral text-white font-display font-bold text-sm hover:bg-orange-600 transition shadow">
+              Save Payment Settings
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- SUB-PANEL 5: LIVE PAYMENT NOTIFICATIONS -->
+      <div id="admin-notifications" class="hidden bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="font-display font-extrabold text-lg text-tovInk">Payment Collection Notifications</h3>
+          <button onclick="markAllNotificationsRead()" class="text-xs font-bold text-tovTeal hover:underline">Mark all read</button>
+        </div>
+        <div id="notifications-list" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== CHECKOUT MODAL ==================== -->
+  <div id="checkout-modal" class="hidden fixed inset-0 z-[75] flex items-center justify-center p-4 bg-tovInk/65 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border-2 border-orange-100 animate-slide-up">
+      <!-- Checkout Form View -->
+      <div id="checkout-form-view" class="p-6 space-y-5">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-tovTeal">Secure Checkout (Demo Mode)</div>
+            <h3 class="font-display font-extrabold text-xl text-tovInk">Complete Your Order</h3>
+          </div>
+          <button onclick="closeCheckoutModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-3">
+          <input id="cust-name" type="text" required placeholder="Full Name *" class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+          <input id="cust-phone" type="tel" required placeholder="Phone / WhatsApp *" class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+          <input id="cust-email" type="email" required placeholder="Email (for Encrypted Copy) *" class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+          <input id="cust-city" type="text" placeholder="City, State" class="px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-tovCoral focus:outline-none" />
+        </div>
+
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Choose Payment Method</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="pm-qr" type="button" onclick="selectPayMethod('UPI QR')" class="pm-btn p-3 rounded-xl border-2 border-tovCoral bg-orange-50 text-xs font-bold text-tovInk flex flex-col items-center gap-1">
+              <i class="fa-solid fa-qrcode text-lg text-tovCoral"></i><span>UPI QR</span>
+            </button>
+            <button id="pm-upi" type="button" onclick="selectPayMethod('UPI ID')" class="pm-btn p-3 rounded-xl border-2 border-slate-200 bg-white text-xs font-bold text-tovInk flex flex-col items-center gap-1">
+              <i class="fa-solid fa-mobile-screen-button text-lg text-tovTeal"></i><span>UPI ID</span>
+            </button>
+            <button id="pm-card" type="button" onclick="selectPayMethod('Card / NetBanking')" class="pm-btn p-3 rounded-xl border-2 border-slate-200 bg-white text-xs font-bold text-tovInk flex flex-col items-center gap-1">
+              <i class="fa-solid fa-credit-card text-lg text-tovAmber"></i><span>Card / Bank</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- QR Code Box -->
+        <div id="paybox-qr" class="bg-orange-50/70 border border-orange-200 rounded-2xl p-4 flex items-center gap-4">
+          <div id="qr-canvas-container" class="bg-white p-2 rounded-xl border border-orange-100 shrink-0"></div>
+          <div class="text-xs space-y-1">
+            <div class="font-extrabold text-tovInk">Scan & Pay <span id="checkout-qr-amount" class="text-tovCoral">₹0</span></div>
+            <div class="text-slate-600">UPI ID: <strong id="checkout-upi-display">tov@upi</strong></div>
+            <div class="text-[11px] text-slate-500">Demo QR preview. Connect Razorpay/Cashfree for live bank verification.</div>
+          </div>
+        </div>
+
+        <!-- UPI ID Box -->
+        <div id="paybox-upi" class="hidden bg-cyan-50/70 border border-cyan-200 rounded-2xl p-4 space-y-2 text-xs">
+          <div class="font-bold text-tovInk">Pay to Merchant UPI: <span id="checkout-upi-display-2" class="text-tovTeal">tov@upi</span></div>
+          <input type="text" placeholder="Enter your UPI ID (e.g., name@okaxis)" class="w-full px-3.5 py-2.5 rounded-xl border border-cyan-200 bg-white text-sm focus:border-tovTeal focus:outline-none" />
+        </div>
+
+        <!-- Card / NetBanking Box -->
+        <div id="paybox-card" class="hidden bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-2.5 text-xs">
+          <div class="text-[11px] font-bold text-amber-900"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Demo Only — Do not enter real card details here.</div>
+          <input type="text" placeholder="Card Number (XXXX XXXX XXXX XXXX)" class="w-full px-3.5 py-2 rounded-xl border border-amber-200 bg-white text-sm" />
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" placeholder="Valid Thru (MM/YY)" class="px-3.5 py-2 rounded-xl border border-amber-200 bg-white text-sm" />
+            <input type="password" maxlength="4" placeholder="CVV" class="px-3.5 py-2 rounded-xl border border-amber-200 bg-white text-sm" />
+          </div>
+          <select class="w-full px-3.5 py-2 rounded-xl border border-amber-200 bg-white text-sm">
+            <option>Or choose NetBanking Bank...</option>
+            <option>HDFC Bank</option>
+            <option>State Bank of India (SBI)</option>
+            <option>ICICI Bank</option>
+            <option>Axis Bank</option>
+            <option>Kotak Mahindra Bank</option>
+          </select>
+        </div>
+
+        <button onclick="completeCheckout()" class="w-full py-3.5 rounded-2xl bg-tovCoral text-white font-display font-bold text-sm hover:bg-orange-600 transition shadow-lg shadow-orange-200">
+          Pay Securely <span id="checkout-btn-amount">₹0</span>
+        </button>
+      </div>
+
+      <!-- Checkout Success View -->
+      <div id="checkout-success-view" class="hidden p-8 text-center space-y-4">
+        <div class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <h3 class="font-display font-extrabold text-2xl text-tovInk">Thanks for shopping with us!</h3>
+        <p class="text-sm text-slate-600 leading-relaxed">
+          You just made a bright choice today — thank you for trusting <strong>Tov</strong>! Your encrypted digital copy is now unlocked and waiting inside <strong>My Library</strong>.
+        </p>
+        <div id="success-meta" class="bg-orange-50 border border-orange-100 rounded-2xl p-4 text-xs text-slate-700 space-y-1"></div>
+        <div class="flex gap-2 pt-2">
+          <button onclick="closeCheckoutModal(); switchTab('library')" class="flex-1 py-3 rounded-xl bg-tovInk text-white font-bold text-xs hover:bg-tovTeal transition">Open My Library</button>
+          <button onclick="closeCheckoutModal()" class="px-5 py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200 transition">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DISCREET PORTAL LOGIN MODAL ==================== -->
+  <div id="admin-login-modal" class="hidden fixed inset-0 z-[85] flex items-center justify-center p-4 bg-tovInk/60 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-8 shadow-2xl border-2 border-orange-100 text-center space-y-5 animate-slide-up">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-orange-100 text-tovCoral flex items-center justify-center text-2xl">
+        <i class="fa-solid fa-fingerprint"></i>
+      </div>
+      <div>
+        <h3 class="font-display font-extrabold text-xl text-tovInk">Internal Portal Sign In</h3>
+        <p class="text-xs text-slate-500 mt-1">Authorized access only. Enter your access key to unlock Analysis & encrypted records.</p>
+      </div>
+      <form onsubmit="verifyAdminLogin(event)" class="space-y-3">
+        <input id="admin-pin-input" type="password" autocomplete="current-password" required placeholder="Enter Access Key" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-tovCoral focus:outline-none text-center font-bold tracking-widest text-lg" />
+        <p id="admin-pin-error" class="hidden text-xs font-bold text-rose-500">Incorrect access key. Please try again.</p>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeAdminLoginModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-slate-200 transition">Cancel</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-tovCoral text-white font-bold text-xs hover:bg-orange-600 transition shadow">Sign In</button>
+        </div>
+      </form>
+      <p class="text-[10px] text-slate-400">Protected with SHA-256 hash, brute-force lockout & 15-min auto-lock.</p>
+    </div>
+  </div>
+
+  <!-- ==================== FLOATING TOV AI HELPLINE CHAT WIDGET ==================== -->
+  <div id="chat-widget-container" class="fixed bottom-5 right-5 z-[70] flex flex-col items-end gap-3">
+    <div id="chat-window" class="hidden w-[320px] sm:w-[360px] h-[440px] bg-white rounded-3xl shadow-2xl border-2 border-orange-100 flex flex-col overflow-hidden animate-slide-up">
+      <!-- Chat Header -->
+      <div id="chat-drag-handle" class="p-4 bg-gradient-to-r from-tovCoral to-orange-500 text-white flex items-center justify-between cursor-move select-none" title="Drag to move">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center">
+            <i class="fa-solid fa-robot"></i>
+          </div>
+          <div>
+            <div class="font-display font-extrabold text-sm leading-tight">Tov AI Helpline</div>
+            <div class="text-[11px] text-orange-100 font-semibold">Online • Call 7600021889</div>
+          </div>
+        </div>
+        <button onclick="toggleChat(false)" class="w-8 h-8 rounded-lg bg-white/20 hover:bg-white/30 flex items-center justify-center">
+          <i class="fa-solid fa-chevron-down text-xs"></i>
+        </button>
+      </div>
+
+      <!-- Messages -->
+      <div id="chat-messages" class="flex-grow overflow-y-auto p-4 space-y-3 bg-[#FFFDF9] text-xs sm:text-sm">
+        <div class="bg-white border border-orange-100 rounded-2xl rounded-tl-none p-3 shadow-sm max-w-[88%]">
+          Hi! Welcome to <strong>Tov</strong>. I'm your AI Helpline agent. Ask me about our digital books, UPI/QR checkout, encrypted protection, or reach us at <strong>7600021889</strong>!
+        </div>
+      </div>
+
+      <!-- Quick Reply Chips -->
+      <div class="px-3 py-2 bg-orange-50/70 border-t border-orange-100 flex flex-wrap gap-1.5">
+        <button onclick="sendQuickReply('How do I pay via UPI?')" class="px-2.5 py-1 rounded-full bg-white border border-orange-200 text-[11px] font-bold text-tovInk hover:bg-tovCoral hover:text-white transition">How do I pay via UPI?</button>
+        <button onclick="sendQuickReply('How are digital books protected?')" class="px-2.5 py-1 rounded-full bg-white border border-orange-200 text-[11px] font-bold text-tovInk hover:bg-tovCoral hover:text-white transition">Book protection?</button>
+        <button onclick="sendQuickReply('Track my order')" class="px-2.5 py-1 rounded-full bg-white border border-orange-200 text-[11px] font-bold text-tovInk hover:bg-tovCoral hover:text-white transition">Track my order</button>
+        <button onclick="sendQuickReply('Talk to Tov directly (7600021889)')" class="px-2.5 py-1 rounded-full bg-white border border-cyan-200 text-[11px] font-bold text-cyan-800 hover:bg-tovTeal hover:text-white transition">7600021889</button>
+      </div>
+
+      <!-- Input -->
+      <form onsubmit="handleChatSubmit(event)" class="p-3 bg-white border-t border-slate-100 flex gap-2">
+        <input id="chat-input" type="text" placeholder="Ask Tov AI anything..." class="flex-grow px-3.5 py-2 rounded-xl border border-slate-300 focus:border-tovCoral focus:outline-none text-xs sm:text-sm" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-tovCoral text-white font-bold text-sm hover:bg-orange-600 transition">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </form>
+    </div>
+
+    <!-- Floating Trigger Button -->
+    <button id="chat-toggle-btn" class="px-5 py-3.5 rounded-full bg-gradient-to-r from-tovCoral to-orange-500 text-white font-display font-bold text-sm shadow-xl shadow-orange-300 hover:scale-105 transition flex items-center gap-2.5 cursor-move select-none" title="Click to chat or drag to move">
+      <i class="fa-solid fa-grip-vertical text-xs opacity-75"></i>
+      <i class="fa-solid fa-comment-dots text-lg"></i>
+      <span>Chat with Tov AI</span>
+    </button>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+  <script>
+    // Default Seed Data
+    const DEFAULT_PRODUCTS = [
+      {
+        id: 'p1',
+        name: "The Bright Creator's Playbook",
+        category: 'Digital Book',
+        price: 499,
+        stock: 999,
+        description: 'Step-by-step guide to building bold digital products and steady monthly income. Includes interactive worksheets.',
+        encrypted: true,
+        status: 'Active',
+        color: 'from-tovCoral to-orange-400',
+        icon: 'fa-book-open',
+      },
+      {
+        id: 'p2',
+        name: 'Smart Mind, Calm Life (eBook)',
+        category: 'Digital Book',
+        price: 349,
+        stock: 999,
+        description: 'Practical daily focus rituals and productivity frameworks in an encrypted buyer-only digital book edition.',
+        encrypted: true,
+        status: 'Active',
+        color: 'from-tovTeal to-cyan-400',
+        icon: 'fa-brain',
+      },
+      {
+        id: 'p3',
+        name: 'AI Prompt Kit & Workflow Pack',
+        category: 'Digital Product',
+        price: 599,
+        stock: 250,
+        description: '120+ battle-tested prompts for marketing, writing, and customer support automation. Instant digital license.',
+        encrypted: true,
+        status: 'Active',
+        color: 'from-tovAmber to-orange-400',
+        icon: 'fa-wand-magic-sparkles',
+      },
+      {
+        id: 'p4',
+        name: 'Business Growth Notion & Excel Kit',
+        category: 'Digital Product',
+        price: 799,
+        stock: 150,
+        description: 'Track revenue, inventory, expenses, and customer leads with crisp, plug-and-play bright templates.',
+        encrypted: true,
+        status: 'Active',
+        color: 'from-emerald-500 to-teal-400',
+        icon: 'fa-table-cells',
+      },
+      {
+        id: 'p5',
+        name: 'Upcoming Product Slot #1',
+        category: 'Upcoming / Other',
+        price: 0,
+        stock: 0,
+        description: 'Customizable product slot ready for Tov’s next physical or digital launch. Edit anytime in Owner Dashboard.',
+        encrypted: false,
+        status: 'Coming Soon',
+        color: 'from-slate-400 to-slate-500',
+        icon: 'fa-box-open',
+      },
+      {
+        id: 'p6',
+        name: 'Upcoming Product Slot #2',
+        category: 'Upcoming / Other',
+        price: 0,
+        stock: 0,
+        description: 'Reserved for an upcoming curated release by Tov. Replace details directly from the Admin Products tab.',
+        encrypted: false,
+        status: 'Coming Soon',
+        color: 'from-slate-400 to-slate-500',
+        icon: 'fa-sparkles',
+      },
+    ];
+
+    const DEFAULT_SETTINGS = {
+      holder: 'Tov Enterprises',
+      bank: 'HDFC Bank',
+      account: '50200012345678',
+      ifsc: 'HDFC0001234',
+      upi: 'tov@upi',
+      phone: '7600021889',
+    };
+
+    const DEFAULT_ORDERS = [
+      {
+        id: 'ORD-1001',
+        customerName: 'Aarav Patel',
+        email: 'aarav.patel@example.com',
+        phone: '9825011223',
+        city: 'Ahmedabad, Gujarat',
+        items: [{ id: 'p1', name: "The Bright Creator's Playbook", category: 'Digital Book', price: 499, qty: 1, encrypted: true }],
+        total: 499,
+        method: 'UPI QR',
+        status: 'Paid',
+        licenseKey: 'TOV-ENC-8A4F-921C',
+        date: '2026-12-18 14:22',
+      },
+      {
+        id: 'ORD-1002',
+        customerName: 'Meera Shah',
+        email: 'meera.shah@example.com',
+        phone: '9898077665',
+        city: 'Surat, Gujarat',
+        items: [{ id: 'p3', name: 'AI Prompt Kit & Workflow Pack', category: 'Digital Product', price: 599, qty: 1, encrypted: true }],
+        total: 599,
+        method: 'UPI ID',
+        status: 'Paid',
+        licenseKey: 'TOV-ENC-3C7D-449B',
+        date: '2026-12-21 18:05',
+      },
+      {
+        id: 'ORD-1003',
+        customerName: 'Rohan Desai',
+        email: 'rohan.desai@example.com',
+        phone: '9909911445',
+        city: 'Vadodara, Gujarat',
+        items: [
+          { id: 'p2', name: 'Smart Mind, Calm Life (eBook)', category: 'Digital Book', price: 349, qty: 1, encrypted: true },
+          { id: 'p4', name: 'Business Growth Notion & Excel Kit', category: 'Digital Product', price: 799, qty: 1, encrypted: true }
+        ],
+        total: 1148,
+        method: 'Card / NetBanking',
+        status: 'Paid',
+        licenseKey: 'TOV-ENC-9F2A-771E',
+        date: '2026-12-23 11:40',
+      },
+    ];
+
+    const DEFAULT_NOTIFS = [
+      {
+        id: 'n1',
+        title: 'Payment Collected: ₹599',
+        message: 'Meera Shah paid via UPI ID for AI Prompt Kit.',
+        time: 'Dec 21, 2026',
+        read: false,
+      },
+    ];
+
+    // State Management with localStorage
+    const store = {
+      products: JSON.parse(localStorage.getItem('tov_products')) || DEFAULT_PRODUCTS,
+      cart: JSON.parse(localStorage.getItem('tov_cart')) || [],
+      orders: JSON.parse(localStorage.getItem('tov_orders')) || DEFAULT_ORDERS,
+      settings: JSON.parse(localStorage.getItem('tov_settings')) || DEFAULT_SETTINGS,
+      notifications: JSON.parse(localStorage.getItem('tov_notifications')) || DEFAULT_NOTIFS,
+      selectedCategory: 'All',
+      selectedPayMethod: 'UPI QR',
+    };
+
+    function persist() {
+      localStorage.setItem('tov_products', JSON.stringify(store.products));
+      localStorage.setItem('tov_cart', JSON.stringify(store.cart));
+      localStorage.setItem('tov_orders', JSON.stringify(store.orders));
+      localStorage.setItem('tov_settings', JSON.stringify(store.settings));
+      localStorage.setItem('tov_notifications', JSON.stringify(store.notifications));
+    }
+
+    // Card qty trackers
+    const cardQtys = {};
+
+    // Security Helpers: XSS Sanitization
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Toast Helper
+    function showToast(title, msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      const borderClass = type === 'notif' ? 'border-tovTeal' : 'border-tovCoral';
+      el.className = `pointer-events-auto bg-white border-l-4 ${borderClass} rounded-2xl shadow-lg p-3.5 text-xs sm:text-sm animate-slide-up`;
+      el.innerHTML = `<div class="font-bold text-tovInk">${escapeHTML(title)}</div><div class="text-slate-600 text-xs mt-0.5">${escapeHTML(msg)}</div>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    // Owner Login State (SHA-256 Hash of default password "1234" — no plain-text password stored!)
+    const OWNER_PASS_HASH = '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4';
+    const MAX_LOGIN_ATTEMPTS = 5;
+    const LOCKOUT_MS = 2 * 60 * 1000; // 2 minutes lockout after 5 failed tries
+    const SESSION_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutes auto-lock
+    let isAdminUnlocked = sessionStorage.getItem('tov_admin_unlocked') === 'true';
+    let sessionTimer = null;
+
+    async function sha256Hex(text) {
+      const enc = new TextEncoder().encode(text);
+      const buf = await crypto.subtle.digest('SHA-256', enc);
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function resetAdminSessionTimer() {
+      if (sessionTimer) clearTimeout(sessionTimer);
+      if (!isAdminUnlocked) return;
+      sessionTimer = setTimeout(() => {
+        lockOwnerDashboard('Session Locked', 'Owner Dashboard auto-locked after 15 minutes of inactivity.');
+      }, SESSION_TIMEOUT_MS);
+    }
+
+    function updateOwnerButtonUI() {
+      const icon = document.getElementById('header-owner-icon');
+      const label = document.getElementById('header-owner-label');
+      if (icon && label) {
+        icon.className = isAdminUnlocked ? 'fa-solid fa-chart-line' : 'fa-solid fa-fingerprint';
+        label.textContent = isAdminUnlocked ? 'Analysis' : 'Portal';
+      }
+    }
+
+    // Encrypt customer orders in browser storage (AES-256-GCM when key is unlocked)
+    async function saveEncryptedOrders(passKey) {
+      if (!passKey || !window.crypto || !crypto.subtle) return;
+      const enc = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey('raw', enc.encode(passKey), 'PBKDF2', false, ['deriveKey']);
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt']
+      );
+      const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(store.orders)));
+      const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+      localStorage.setItem('tov_orders_enc', JSON.stringify({ s: b64(salt), i: b64(iv), d: b64(cipher) }));
+    }
+
+    function lockOwnerDashboard(title = 'Hub Locked', msg = 'You have safely locked your Tov Hub session.') {
+      isAdminUnlocked = false;
+      sessionStorage.removeItem('tov_admin_unlocked');
+      if (sessionTimer) clearTimeout(sessionTimer);
+      updateOwnerButtonUI();
+      if (!document.getElementById('view-admin').classList.contains('hidden')) {
+        switchTab('storefront');
+      }
+      showToast(title, msg, 'notif');
+    }
+
+    function closeAdminLoginModal() {
+      document.getElementById('admin-login-modal').classList.add('hidden');
+      document.getElementById('admin-pin-error').classList.add('hidden');
+      document.getElementById('admin-pin-input').value = '';
+    }
+
+    async function verifyAdminLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('admin-pin-error');
+      const lockUntil = Number(localStorage.getItem('tov_lock_until') || 0);
+      if (Date.now() < lockUntil) {
+        const secs = Math.ceil((lockUntil - Date.now()) / 1000);
+        errEl.textContent = `Too many attempts. Locked for ${secs}s.`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const entered = document.getElementById('admin-pin-input').value.trim();
+      const enteredHash = await sha256Hex(entered);
+      if (enteredHash === OWNER_PASS_HASH) {
+        localStorage.removeItem('tov_fail_count');
+        localStorage.removeItem('tov_lock_until');
+        isAdminUnlocked = true;
+        sessionStorage.setItem('tov_admin_unlocked', 'true');
+        await saveEncryptedOrders(entered);
+        updateOwnerButtonUI();
+        resetAdminSessionTimer();
+        closeAdminLoginModal();
+        switchTab('admin');
+        switchAdminTab('analytics');
+        showToast('Access Granted', 'Portal & Analysis unlocked securely.');
+      } else {
+        const fails = Number(localStorage.getItem('tov_fail_count') || 0) + 1;
+        localStorage.setItem('tov_fail_count', String(fails));
+        if (fails >= MAX_LOGIN_ATTEMPTS) {
+          localStorage.setItem('tov_lock_until', String(Date.now() + LOCKOUT_MS));
+          localStorage.setItem('tov_fail_count', '0');
+          errEl.textContent = 'Too many failed tries. Locked for 2 minutes.';
+        } else {
+          errEl.textContent = `Incorrect password (${MAX_LOGIN_ATTEMPTS - fails} tries left).`;
+        }
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    // Navigation Tabs
+    function switchTab(tab) {
+      if (tab === 'admin' && !isAdminUnlocked) {
+        document.getElementById('admin-login-modal').classList.remove('hidden');
+        document.getElementById('admin-pin-error').classList.add('hidden');
+        setTimeout(() => document.getElementById('admin-pin-input').focus(), 80);
+        return;
+      }
+      if (tab === 'admin') resetAdminSessionTimer();
+
+      ['storefront', 'library', 'admin'].forEach((t) => {
+        const view = document.getElementById(`view-${t}`);
+        if (view) view.classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (btn) {
+          btn.className = t === tab
+            ? 'px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-tovCoral text-white shadow-sm relative'
+            : 'px-3 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-tovInk hover:text-tovCoral relative';
+        }
+      });
+
+      if (tab === 'library') renderLibrary();
+      if (tab === 'admin') {
+        renderAnalytics();
+        renderCustomerOrdersTable();
+        renderAdminProducts();
+        loadPaymentSettingsForm();
+        renderNotifications();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function switchAdminTab(sub) {
+      ['analytics', 'customers', 'products', 'payments', 'notifications'].forEach((s) => {
+        const panel = document.getElementById(`admin-${s}`);
+        if (panel) panel.classList.toggle('hidden', s !== sub);
+        const btn = document.getElementById(`atab-${s}`);
+        if (btn) {
+          btn.className = s === sub
+            ? 'admin-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-tovCoral text-white transition relative'
+            : 'admin-sub-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-tovInk hover:bg-orange-50 transition relative';
+        }
+      });
+      if (sub === 'analytics') renderAnalytics();
+      if (sub === 'customers') renderCustomerOrdersTable();
+      if (sub === 'products') renderAdminProducts();
+      if (sub === 'payments') loadPaymentSettingsForm();
+      if (sub === 'notifications') renderNotifications();
+    }
+
+    function openNotificationsPanel() {
+      switchTab('admin');
+      if (isAdminUnlocked) switchAdminTab('notifications');
+    }
+
+    // Storefront Catalog Renderer
+    function renderCatalog() {
+      const grid = document.getElementById('product-grid');
+      if (!grid) return;
+      const list = store.selectedCategory === 'All'
+        ? store.products
+        : store.products.filter((p) => p.category === store.selectedCategory);
+
+      grid.innerHTML = list.map((p) => {
+        const isComingSoon = p.status === 'Coming Soon' || p.price === 0;
+        const qty = cardQtys[p.id] || 1;
+        return `
+          <div class="bg-white rounded-3xl border-2 border-orange-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col overflow-hidden">
+            <div class="h-44 bg-gradient-to-br ${p.color || 'from-tovCoral to-orange-400'} p-6 text-white flex flex-col justify-between relative">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-3 py-1 rounded-full bg-white/25 backdrop-blur text-[11px] font-extrabold uppercase tracking-wide">${escapeHTML(p.category)}</span>
+                ${p.encrypted ? `<span class="px-2.5 py-1 rounded-full bg-tovInk/30 backdrop-blur text-[10px] font-bold"><i class="fa-solid fa-lock mr-1"></i>DRM</span>` : ''}
+              </div>
+              <div class="flex items-end justify-between">
+                <i class="fa-solid ${p.icon || 'fa-box'} text-4xl opacity-90"></i>
+                <span class="font-display font-extrabold text-2xl">${isComingSoon ? 'Soon' : `₹${p.price}`}</span>
+              </div>
+            </div>
+            <div class="p-6 flex flex-col flex-grow justify-between gap-4">
+              <div>
+                <h3 class="font-display font-extrabold text-lg text-tovInk leading-snug">${escapeHTML(p.name)}</h3>
+                <p class="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">${escapeHTML(p.description)}</p>
+              </div>
+              ${isComingSoon ? `
+                <button onclick="switchTab('admin'); switchAdminTab('products')" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs hover:bg-amber-100 hover:text-amber-900 transition">
+                  <i class="fa-solid fa-pen mr-1"></i>Customize in Owner Dashboard
+                </button>
+              ` : `
+                <div class="space-y-2.5">
+                  <div class="flex items-center justify-between bg-orange-50 rounded-xl p-1.5 border border-orange-100">
+                    <span class="text-xs font-bold text-slate-600 pl-2">Qty</span>
+                    <div class="flex items-center gap-2">
+                      <button onclick="updateCardQty('${p.id}', -1)" class="w-7 h-7 rounded-lg bg-white border border-orange-200 font-bold hover:bg-tovCoral hover:text-white transition">-</button>
+                      <span id="card-qty-${p.id}" class="w-6 text-center text-sm font-extrabold">${qty}</span>
+                      <button onclick="updateCardQty('${p.id}', 1)" class="w-7 h-7 rounded-lg bg-white border border-orange-200 font-bold hover:bg-tovCoral hover:text-white transition">+</button>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button onclick="addToCart('${p.id}')" class="py-2.5 rounded-xl bg-tovInk text-white font-bold text-xs hover:bg-slate-800 transition">
+                      <i class="fa-solid fa-cart-plus mr-1"></i>Add to Cart
+                    </button>
+                    <button onclick="buyNow('${p.id}')" class="py-2.5 rounded-xl bg-tovCoral text-white font-bold text-xs hover:bg-orange-600 transition shadow-sm">
+                      Buy Now
+                    </button>
+                  </div>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Category filter click bindings
+    document.querySelectorAll('.cat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        store.selectedCategory = btn.dataset.cat;
+        document.querySelectorAll('.cat-btn').forEach((b) => {
+          b.className = b === btn
+            ? 'cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-tovInk text-white shadow-sm transition'
+            : 'cat-btn px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-white border border-slate-200 text-tovInk hover:border-tovCoral transition';
+        });
+        renderCatalog();
+      });
+    });
+
+    function updateCardQty(id, delta) {
+      cardQtys[id] = Math.max(1, (cardQtys[id] || 1) + delta);
+      const el = document.getElementById(`card-qty-${id}`);
+      if (el) el.textContent = cardQtys[id];
+    }
+
+    // Cart Logic
+    function addToCart(id) {
+      const p = store.products.find((item) => item.id === id);
+      if (!p) return;
+      const qty = cardQtys[id] || 1;
+      const existing = store.cart.find((c) => c.id === id);
+      if (existing) existing.qty += qty;
+      else store.cart.push({ id: p.id, name: p.name, category: p.category, price: p.price, qty, encrypted: p.encrypted });
+      persist();
+      renderCart();
+      showToast('Added to Cart', `${qty} × ${p.name} added.`);
+    }
+
+    function buyNow(id) {
+      addToCart(id);
+      openCheckoutModal();
+    }
+
+    function toggleCart(open) {
+      const drawer = document.getElementById('cart-drawer');
+      const backdrop = document.getElementById('cart-drawer-backdrop');
+      if (open) {
+        drawer.classList.remove('translate-x-full');
+        backdrop.classList.remove('hidden');
+        renderCart();
+      } else {
+        drawer.classList.add('translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function changeCartQty(id, delta) {
+      const idx = store.cart.findIndex((c) => c.id === id);
+      if (idx === -1) return;
+      store.cart[idx].qty += delta;
+      if (store.cart[idx].qty <= 0) store.cart.splice(idx, 1);
+      persist();
+      renderCart();
+    }
+
+    function getCartTotal() {
+      return store.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    }
+
+    function renderCart() {
+      const count = store.cart.reduce((s, i) => s + i.qty, 0);
+      const badge = document.getElementById('cart-count-badge');
+      const container = document.getElementById('cart-items-container');
+      const totalEl = document.getElementById('cart-total-display');
+      const checkoutBtn = document.getElementById('cart-checkout-btn');
+
+      if (badge) badge.textContent = count;
+      if (!container || !totalEl || !checkoutBtn) return;
+
+      const total = getCartTotal();
+      totalEl.textContent = `₹${total.toLocaleString('en-IN')}`;
+      checkoutBtn.disabled = store.cart.length === 0;
+
+      if (store.cart.length === 0) {
+        container.innerHTML = `<div class="text-center py-14 text-slate-400 text-sm font-semibold"><i class="fa-solid fa-bag-shopping text-4xl mb-3 opacity-40 block"></i>Your cart is empty</div>`;
+        return;
+      }
+
+      container.innerHTML = store.cart.map((item) => `
+        <div class="flex items-center justify-between gap-3 bg-orange-50/50 border border-orange-100 rounded-2xl p-3">
+          <div class="min-w-0">
+            <div class="font-bold text-sm text-tovInk truncate">${item.name}</div>
+            <div class="text-xs text-slate-500">₹${item.price} each ${item.encrypted ? '• <span class="text-tovTeal font-bold">DRM</span>' : ''}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="changeCartQty('${item.id}', -1)" class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-xs">-</button>
+            <span class="w-5 text-center font-extrabold text-xs">${item.qty}</span>
+            <button onclick="changeCartQty('${item.id}', 1)" class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-xs">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Checkout & Dynamic UPI QR Generator
+    function renderVisualQR(text) {
+      const container = document.getElementById('qr-canvas-container');
+      const size = 112;
+      const cells = 15;
+      const cellSize = size / cells;
+      let hash = 0;
+      for (let i = 0; i < text.length; i++) hash = ((hash << 5) - hash) + text.charCodeAt(i);
+      let rects = '';
+      for (let r = 0; r < cells; r++) {
+        for (let c = 0; c < cells; c++) {
+          const isFinder = (r < 4 && c < 4) || (r < 4 && c >= cells - 4) || (r >= cells - 4 && c < 4);
+          const bit = isFinder || ((Math.abs(hash + r * 31 + c * 17) % 7) < 3);
+          if (bit) rects += `<rect x="${c * cellSize}" y="${r * cellSize}" width="${cellSize}" height="${cellSize}" fill="#1A1A2E" rx="1"/>`;
+        }
+      }
+      container.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
+    }
+
+    function openCheckoutModal() {
+      toggleCart(false);
+      if (store.cart.length === 0) return;
+      const total = getCartTotal();
+      document.getElementById('checkout-form-view').classList.remove('hidden');
+      document.getElementById('checkout-success-view').classList.add('hidden');
+      document.getElementById('checkout-upi-display').textContent = store.settings.upi;
+      document.getElementById('checkout-upi-display-2').textContent = store.settings.upi;
+      document.getElementById('checkout-qr-amount').textContent = `₹${total.toLocaleString('en-IN')}`;
+      document.getElementById('checkout-btn-amount').textContent = `₹${total.toLocaleString('en-IN')}`;
+      renderVisualQR(`upi://pay?pa=${store.settings.upi}&pn=Tov&am=${total}&cu=INR`);
+      document.getElementById('checkout-modal').classList.remove('hidden');
+    }
+
+    function closeCheckoutModal() {
+      document.getElementById('checkout-modal').classList.add('hidden');
+    }
+
+    function selectPayMethod(method) {
+      store.selectedPayMethod = method;
+      document.getElementById('pm-qr').className = `pm-btn p-3 rounded-xl border-2 text-xs font-bold text-tovInk flex flex-col items-center gap-1 ${method === 'UPI QR' ? 'border-tovCoral bg-orange-50' : 'border-slate-200 bg-white'}`;
+      document.getElementById('pm-upi').className = `pm-btn p-3 rounded-xl border-2 text-xs font-bold text-tovInk flex flex-col items-center gap-1 ${method === 'UPI ID' ? 'border-tovTeal bg-cyan-50' : 'border-slate-200 bg-white'}`;
+      document.getElementById('pm-card').className = `pm-btn p-3 rounded-xl border-2 text-xs font-bold text-tovInk flex flex-col items-center gap-1 ${method === 'Card / NetBanking' ? 'border-tovAmber bg-amber-50' : 'border-slate-200 bg-white'}`;
+
+      document.getElementById('paybox-qr').classList.toggle('hidden', method !== 'UPI QR');
+      document.getElementById('paybox-upi').classList.toggle('hidden', method !== 'UPI ID');
+      document.getElementById('paybox-card').classList.toggle('hidden', method !== 'Card / NetBanking');
+    }
+
+    function completeCheckout() {
+      const name = document.getElementById('cust-name').value.trim();
+      const phone = document.getElementById('cust-phone').value.trim();
+      const email = document.getElementById('cust-email').value.trim();
+      const city = document.getElementById('cust-city').value.trim() || 'Not Provided';
+      if (!name || !phone || !email) {
+        showToast('Details Required', 'Please fill your name, phone number, and email.', 'notif');
+        return;
+      }
+
+      const total = getCartTotal();
+      const now = new Date();
+      const dateStr = `${now.toISOString().split('T')[0]} ${now.toTimeString().slice(0, 5)}`;
+      const licenseKey = `TOV-ENC-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+      const newOrder = {
+        id: `ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+        customerName: name,
+        email,
+        phone,
+        city,
+        items: [...store.cart],
+        total,
+        method: store.selectedPayMethod,
+        status: 'Paid',
+        licenseKey,
+        date: dateStr,
+      };
+
+      store.orders.unshift(newOrder);
+      store.notifications.unshift({
+        id: `n-${Date.now()}`,
+        title: `Payment Collected: ₹${total.toLocaleString('en-IN')}`,
+        message: `${name} paid via ${store.selectedPayMethod} (${email})`,
+        time: 'Just now',
+        read: false,
+      });
+
+      store.cart = [];
+      persist();
+      renderCart();
+      updateNotifBadges();
+
+      document.getElementById('checkout-form-view').classList.add('hidden');
+      document.getElementById('checkout-success-view').classList.remove('hidden');
+      document.getElementById('success-meta').innerHTML = `
+        <div>Order ID: <strong>${newOrder.id}</strong> • License Key: <strong class="text-tovCoral">${licenseKey}</strong></div>
+        <div>Confirmation sent to <strong>${email}</strong> & <strong>${phone}</strong> • Helpline: <strong>7600021889</strong></div>
+      `;
+
+      showToast('Payment Collected!', `₹${total.toLocaleString('en-IN')} received from ${name}.`, 'notif');
+    }
+
+    // Customer Details Table & Excel / CSV Export
+    function getFilteredOrders() {
+      const input = document.getElementById('customer-search-input');
+      const q = (input ? input.value : '').trim().toLowerCase();
+      if (!q) return store.orders;
+      return store.orders.filter((o) =>
+        (o.id || '').toLowerCase().includes(q) ||
+        (o.customerName || '').toLowerCase().includes(q) ||
+        (o.phone || '').toLowerCase().includes(q) ||
+        (o.email || '').toLowerCase().includes(q) ||
+        (o.city || '').toLowerCase().includes(q) ||
+        (o.method || '').toLowerCase().includes(q)
+      );
+    }
+
+    function renderCustomerOrdersTable() {
+      const tbody = document.getElementById('customer-orders-tbody');
+      if (!tbody) return;
+      const rows = getFilteredOrders();
+      document.getElementById('customer-count-display').textContent = rows.length;
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="px-5 py-10 text-center text-slate-400 font-semibold">No matching customer orders found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((o) => {
+        const itemsText = o.items.map((i) => `${i.qty}× ${i.name}`).join(', ');
+        const status = o.status || 'Paid';
+        return `
+          <tr class="hover:bg-emerald-50/40">
+            <td class="px-4 py-3.5 font-extrabold text-tovInk">${o.id}</td>
+            <td class="px-4 py-3.5 text-xs text-slate-500">${o.date}</td>
+            <td class="px-4 py-3.5 font-bold text-tovInk">${o.customerName}</td>
+            <td class="px-4 py-3.5 text-xs font-semibold text-slate-700">${o.phone}</td>
+            <td class="px-4 py-3.5 text-xs text-slate-600">${o.email}</td>
+            <td class="px-4 py-3.5 text-xs text-slate-600">${o.city || 'Not Provided'}</td>
+            <td class="px-4 py-3.5 text-xs max-w-[240px] truncate" title="${itemsText}">${itemsText}</td>
+            <td class="px-4 py-3.5 font-extrabold text-tovCoral">₹${o.total}</td>
+            <td class="px-4 py-3.5 text-xs font-bold">${o.method}</td>
+            <td class="px-4 py-3.5"><span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">${status}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function buildExportRows() {
+      return store.orders.map((o) => ({
+        'Order ID': o.id,
+        'Date & Time': o.date,
+        'Customer Name': o.customerName,
+        'Phone / WhatsApp': o.phone,
+        'Email Address': o.email,
+        'City / State': o.city || 'Not Provided',
+        'Items Purchased': o.items.map((i) => `${i.qty}x ${i.name}`).join(' | '),
+        'Total Quantity': o.items.reduce((sum, i) => sum + (i.qty || 1), 0),
+        'Total Amount (INR)': o.total,
+        'Payment Method': o.method,
+        'Payment Status': o.status || 'Paid',
+        'Encrypted License Key': o.licenseKey || '',
+      }));
+    }
+
+    function exportOrdersToExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Loading', 'Excel library is still loading. Please try again in a second.', 'notif');
+        return;
+      }
+      const data = buildExportRows();
+      const ws = XLSX.utils.json_to_sheet(data);
+      ws['!cols'] = [
+        { wch: 12 }, { wch: 18 }, { wch: 20 }, { wch: 16 },
+        { wch: 26 }, { wch: 20 }, { wch: 36 }, { wch: 14 },
+        { wch: 18 }, { wch: 18 }, { wch: 14 }, { wch: 22 }
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Tov Customer Orders');
+      XLSX.writeFile(wb, 'Tov_Customer_Orders.xlsx');
+      showToast('Excel Downloaded!', 'Saved as Tov_Customer_Orders.xlsx');
+    }
+
+    function exportOrdersToCSV() {
+      const data = buildExportRows();
+      if (data.length === 0) {
+        showToast('No Orders', 'There are no orders to export yet.', 'notif');
+        return;
+      }
+      const headers = Object.keys(data[0]);
+      const csvRows = [
+        headers.join(','),
+        ...data.map((row) =>
+          headers.map((h) => `"${String(row[h]).replace(/"/g, '""')}"`).join(',')
+        ),
+      ];
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Tov_Customer_Orders.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV Downloaded!', 'Saved as Tov_Customer_Orders.csv');
+    }
+
+    // Encrypted Library & Reader
+    function renderLibrary() {
+      const grid = document.getElementById('library-grid');
+      if (store.orders.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-16 bg-white rounded-3xl border border-slate-200 text-slate-500">No encrypted digital products purchased yet.</div>`;
+        return;
+      }
+
+      const cards = [];
+      store.orders.forEach((order) => {
+        order.items.forEach((item) => {
+          cards.push(`
+            <div class="bg-white rounded-3xl p-6 border-2 border-cyan-100 shadow-sm flex flex-col justify-between gap-4">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="px-2.5 py-1 rounded-full bg-orange-100 text-tovCoral text-[10px] font-extrabold uppercase"><i class="fa-solid fa-lock mr-1"></i>Encrypted • Buyer-Only</span>
+                  <span class="text-[11px] font-bold text-slate-400">${order.date}</span>
+                </div>
+                <h3 class="font-display font-extrabold text-lg text-tovInk">${item.name}</h3>
+                <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] space-y-1 text-slate-600">
+                  <div><strong>Licensed to:</strong> ${order.customerName}</div>
+                  <div><strong>Bound Email:</strong> ${order.email}</div>
+                  <div><strong>License Key:</strong> <span class="text-tovCoral font-bold">${order.licenseKey}</span></div>
+                </div>
+              </div>
+              <button onclick="openReader('${item.name.replace(/'/g, "\\'")}', '${order.customerName.replace(/'/g, "\\'")}', '${order.email}', '${order.licenseKey}')" class="w-full py-2.5 rounded-xl bg-tovInk text-white font-bold text-xs hover:bg-tovTeal transition">
+                <i class="fa-solid fa-book-open-reader mr-1.5"></i>Read Protected Book
+              </button>
+            </div>
+          `);
+        });
+      });
+      grid.innerHTML = cards.join('');
+    }
+
+    function openReader(title, buyerName, email, license) {
+      document.getElementById('reader-title').textContent = title;
+      document.getElementById('reader-license-pill').textContent = `License: ${license} • Exclusively for ${buyerName}`;
+      const wm = document.getElementById('reader-watermark');
+      wm.innerHTML = Array(18).fill(`<div>Licensed exclusively to<br>${buyerName} • ${email}</div>`).join('');
+      document.getElementById('reader-modal').classList.remove('hidden');
+    }
+
+    function closeReader() {
+      document.getElementById('reader-modal').classList.add('hidden');
+    }
+
+    // Admin Analytics & Charts
+    let revChart = null;
+    let catChart = null;
+
+    function renderAnalytics() {
+      const totalRev = store.orders.reduce((s, o) => s + o.total, 0);
+      const totalOrders = store.orders.length;
+      const aov = totalOrders ? Math.round(totalRev / totalOrders) : 0;
+
+      document.getElementById('kpi-revenue').textContent = `₹${(totalRev + 18400).toLocaleString('en-IN')}`;
+      document.getElementById('kpi-orders').textContent = totalOrders + 28;
+      document.getElementById('kpi-aov').textContent = `₹${aov.toLocaleString('en-IN')}`;
+
+      // Revenue Trend Chart
+      const ctxRev = document.getElementById('revenueChart').getContext('2d');
+      if (revChart) revChart.destroy();
+      revChart = new Chart(ctxRev, {
+        type: 'bar',
+        data: {
+          labels: ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+          datasets: [{
+            label: 'Revenue (₹)',
+            data: [8200, 11400, 10200, 14900, 16200, 18400 + totalRev],
+            backgroundColor: '#FF5A36',
+            borderRadius: 10,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } },
+        },
+      });
+
+      // Category Doughnut Chart
+      const ctxCat = document.getElementById('categoryChart').getContext('2d');
+      if (catChart) catChart.destroy();
+      catChart = new Chart(ctxCat, {
+        type: 'doughnut',
+        data: {
+          labels: ['Digital Books', 'Digital Products', 'Upcoming / Other'],
+          datasets: [{
+            data: [55, 32, 13],
+            backgroundColor: ['#FF5A36', '#00B4D8', '#FFB703'],
+            borderWidth: 0,
+          }],
+        },
+        options: { responsive: true, maintainAspectRatio: false },
+      });
+
+      // Transactions Table
+      document.getElementById('transactions-tbody').innerHTML = store.orders.map((o) => `
+        <tr class="hover:bg-orange-50/40">
+          <td class="px-5 py-3.5 font-bold text-tovInk">${o.customerName}</td>
+          <td class="px-5 py-3.5 text-xs text-slate-600">${o.email}<br>${o.phone}</td>
+          <td class="px-5 py-3.5 text-xs">${o.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}</td>
+          <td class="px-5 py-3.5 font-extrabold text-tovCoral">₹${o.total}</td>
+          <td class="px-5 py-3.5 text-xs font-bold">${o.method}</td>
+          <td class="px-5 py-3.5"><span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">${o.licenseKey}</span></td>
+          <td class="px-5 py-3.5 text-xs text-slate-500">${o.date}</td>
+        </tr>
+      `).join('');
+    }
+
+    // Admin Products CRUD
+    function renderAdminProducts() {
+      document.getElementById('admin-products-tbody').innerHTML = store.products.map((p) => `
+        <tr>
+          <td class="px-5 py-3 font-bold text-tovInk">${p.name}</td>
+          <td class="px-5 py-3 text-xs">${p.category}</td>
+          <td class="px-5 py-3 font-bold">₹${p.price}</td>
+          <td class="px-5 py-3 text-xs">${p.stock}</td>
+          <td class="px-5 py-3 text-xs">${p.encrypted ? '<span class="text-tovCoral font-bold"><i class="fa-solid fa-lock"></i> DRM</span>' : 'Standard'}</td>
+          <td class="px-5 py-3"><span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${p.status === 'Active' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${p.status}</span></td>
+          <td class="px-5 py-3 text-right space-x-2">
+            <button onclick="editProduct('${p.id}')" class="text-xs font-bold text-tovTeal hover:underline">Edit</button>
+            <button onclick="deleteProduct('${p.id}')" class="text-xs font-bold text-rose-500 hover:underline">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function saveProduct(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-product-id').value;
+      const item = {
+        id: id || `p-${Date.now()}`,
+        name: document.getElementById('p-name').value.trim(),
+        category: document.getElementById('p-category').value,
+        price: Number(document.getElementById('p-price').value),
+        stock: Number(document.getElementById('p-stock').value),
+        status: document.getElementById('p-status').value,
+        encrypted: document.getElementById('p-encrypted').checked,
+        description: document.getElementById('p-desc').value.trim(),
+        color: document.getElementById('p-category').value === 'Digital Book' ? 'from-tovCoral to-orange-400' : 'from-tovTeal to-cyan-400',
+        icon: document.getElementById('p-category').value === 'Digital Book' ? 'fa-book' : 'fa-bolt',
+      };
+      if (id) {
+        const idx = store.products.findIndex((p) => p.id === id);
+        if (idx > -1) store.products[idx] = item;
+      } else {
+        store.products.unshift(item);
+      }
+      persist();
+      renderCatalog();
+      renderAdminProducts();
+      resetProductForm();
+      showToast('Storefront Updated', `${item.name} is now live!`);
+    }
+
+    function editProduct(id) {
+      const p = store.products.find((x) => x.id === id);
+      if (!p) return;
+      document.getElementById('edit-product-id').value = p.id;
+      document.getElementById('p-name').value = p.name;
+      document.getElementById('p-category').value = p.category;
+      document.getElementById('p-price').value = p.price;
+      document.getElementById('p-stock').value = p.stock;
+      document.getElementById('p-status').value = p.status;
+      document.getElementById('p-encrypted').checked = p.encrypted;
+      document.getElementById('p-desc').value = p.description;
+      document.getElementById('product-form-title').textContent = `Editing: ${p.name}`;
+    }
+
+    function deleteProduct(id) {
+      store.products = store.products.filter((p) => p.id !== id);
+      persist();
+      renderCatalog();
+      renderAdminProducts();
+      showToast('Deleted', 'Product removed from storefront.');
+    }
+
+    function resetProductForm() {
+      document.getElementById('product-form').reset();
+      document.getElementById('edit-product-id').value = '';
+      document.getElementById('product-form-title').textContent = 'Add New Product / Replace Upcoming Slot';
+    }
+
+    // Payment Settings
+    function loadPaymentSettingsForm() {
+      document.getElementById('set-holder').value = store.settings.holder;
+      document.getElementById('set-bank').value = store.settings.bank;
+      document.getElementById('set-account').value = store.settings.account;
+      document.getElementById('set-ifsc').value = store.settings.ifsc;
+      document.getElementById('set-upi').value = store.settings.upi;
+      document.getElementById('set-phone').value = store.settings.phone;
+    }
+
+    function savePaymentSettings(e) {
+      e.preventDefault();
+      store.settings = {
+        holder: document.getElementById('set-holder').value.trim(),
+        bank: document.getElementById('set-bank').value.trim(),
+        account: document.getElementById('set-account').value.trim(),
+        ifsc: document.getElementById('set-ifsc').value.trim().toUpperCase(),
+        upi: document.getElementById('set-upi').value.trim(),
+        phone: document.getElementById('set-phone').value.trim(),
+      };
+      persist();
+      showToast('Payment Account Saved', `Checkout UPI ID updated to ${store.settings.upi}`);
+    }
+
+    // Notifications
+    function updateNotifBadges() {
+      const unread = store.notifications.filter((n) => !n.read).length;
+      ['bell-badge', 'nav-notif-dot'].forEach((id) => {
+        const el = document.getElementById(id);
+        el.textContent = unread;
+        el.classList.toggle('hidden', unread === 0);
+      });
+      document.getElementById('atab-notif-count').textContent = unread;
+    }
+
+    function renderNotifications() {
+      const list = document.getElementById('notifications-list');
+      if (store.notifications.length === 0) {
+        list.innerHTML = `<div class="p-8 text-center text-sm text-slate-400">No payment notifications yet.</div>`;
+        return;
+      }
+      list.innerHTML = store.notifications.map((n) => `
+        <div class="p-5 flex items-start justify-between gap-4 ${n.read ? 'bg-white' : 'bg-cyan-50/50'}">
+          <div class="flex gap-3">
+            <div class="w-9 h-9 rounded-xl ${n.read ? 'bg-slate-100 text-slate-500' : 'bg-tovTeal text-white'} flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-indian-rupee-sign"></i>
+            </div>
+            <div>
+              <div class="font-bold text-sm text-tovInk">${n.title}</div>
+              <div class="text-xs text-slate-600 mt-0.5">${n.message}</div>
+            </div>
+          </div>
+          <span class="text-[11px] font-bold text-slate-400 shrink-0">${n.time}</span>
+        </div>
+      `).join('');
+    }
+
+    function markAllNotificationsRead() {
+      store.notifications.forEach((n) => (n.read = true));
+      persist();
+      updateNotifBadges();
+      renderNotifications();
+    }
+
+    // Floating Tov AI Helpline Chat (Gemini API + Smart Fallback)
+    let chatJustDragged = false;
+    function toggleChat(forceOpen) {
+      if (typeof forceOpen !== 'boolean' && chatJustDragged) {
+        chatJustDragged = false;
+        return;
+      }
+      const win = document.getElementById('chat-window');
+      if (typeof forceOpen === 'boolean') win.classList.toggle('hidden', !forceOpen);
+      else win.classList.toggle('hidden');
+    }
+
+    function initDraggableChat() {
+      const container = document.getElementById('chat-widget-container');
+      const toggleBtn = document.getElementById('chat-toggle-btn');
+      const headerHandle = document.getElementById('chat-drag-handle');
+      if (!container || !toggleBtn || !headerHandle) return;
+
+      let isDragging = false;
+      let startX = 0, startY = 0;
+      let initLeft = 0, initTop = 0;
+      let moved = false;
+
+      const startDrag = (clientX, clientY, e) => {
+        if (e.target.closest('button') && e.currentTarget === headerHandle) return;
+        isDragging = true;
+        moved = false;
+        const rect = container.getBoundingClientRect();
+        container.style.right = 'auto';
+        container.style.bottom = 'auto';
+        container.style.left = `${rect.left}px`;
+        container.style.top = `${rect.top}px`;
+        initLeft = rect.left;
+        initTop = rect.top;
+        startX = clientX;
+        startY = clientY;
+      };
+
+      const onMove = (clientX, clientY) => {
+        if (!isDragging) return;
+        const dx = clientX - startX;
+        const dy = clientY - startY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+        const maxLeft = Math.max(8, window.innerWidth - container.offsetWidth - 8);
+        const maxTop = Math.max(8, window.innerHeight - container.offsetHeight - 8);
+        const nextLeft = Math.min(Math.max(8, initLeft + dx), maxLeft);
+        const nextTop = Math.min(Math.max(8, initTop + dy), maxTop);
+        container.style.left = `${nextLeft}px`;
+        container.style.top = `${nextTop}px`;
+      };
+
+      const endDrag = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (moved) {
+          chatJustDragged = true;
+          setTimeout(() => { chatJustDragged = false; }, 120);
+        }
+      };
+
+      [toggleBtn, headerHandle].forEach((handle) => {
+        handle.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY, e));
+        handle.addEventListener('touchstart', (e) => {
+          const t = e.touches[0];
+          startDrag(t.clientX, t.clientY, e);
+        }, { passive: true });
+      });
+
+      window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+      window.addEventListener('touchmove', (e) => {
+        if (!isDragging) return;
+        const t = e.touches[0];
+        onMove(t.clientX, t.clientY);
+      }, { passive: true });
+
+      window.addEventListener('mouseup', endDrag);
+      window.addEventListener('touchend', endDrag);
+
+      toggleBtn.addEventListener('click', () => toggleChat());
+    }
+
+    function appendChatMessage(text, isUser = false) {
+      const box = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.className = isUser
+        ? 'ml-auto bg-tovCoral text-white rounded-2xl rounded-tr-none p-3 shadow-sm max-w-[85%]'
+        : 'bg-white border border-orange-100 text-tovInk rounded-2xl rounded-tl-none p-3 shadow-sm max-w-[88%]';
+      div.innerHTML = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function sendQuickReply(msg) {
+      document.getElementById('chat-input').value = msg;
+      handleChatSubmit(new Event('submit'));
+    }
+
+    async function handleChatSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const userText = input.value.trim();
+      if (!userText) return;
+      input.value = '';
+      appendChatMessage(userText, true);
+
+      const typingId = `typing-${Date.now()}`;
+      const box = document.getElementById('chat-messages');
+      box.insertAdjacentHTML('beforeend', `<div id="${typingId}" class="bg-slate-100 text-slate-500 rounded-2xl p-2.5 text-xs max-w-[60%]">Tov AI is typing...</div>`);
+      box.scrollTop = box.scrollHeight;
+
+      try {
+        const apiKey = '';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: `You are Tov AI Helpline for the e-commerce company Tov (contact/WhatsApp: 7600021889). Answer briefly, warmly, and clearly in 1-3 sentences. Mention that UPI ID is ${store.settings.upi}, QR code checkout is supported, digital books are DRM encrypted with a buyer-only watermark, and customers can call 7600021889 anytime.` }],
+            },
+            contents: [{ parts: [{ text: userText }] }],
+          }),
+        });
+        const data = await response.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        document.getElementById(typingId)?.remove();
+        if (reply) {
+          appendChatMessage(reply);
+          return;
+        }
+        throw new Error('Fallback');
+      } catch {
+        document.getElementById(typingId)?.remove();
+        const lower = userText.toLowerCase();
+        let fallback = `Happy to help! You can reach Tov directly on <strong>7600021889</strong> or explore our encrypted digital books right in the storefront.`;
+        if (lower.includes('upi') || lower.includes('pay')) fallback = `You can pay securely using <strong>UPI QR Code</strong>, <strong>UPI ID (${store.settings.upi})</strong>, or Cards/NetBanking during checkout.`;
+        else if (lower.includes('protect') || lower.includes('book') || lower.includes('drm')) fallback = `Every Tov digital book is <strong>DRM encrypted</strong> and watermarked with your email & phone inside <strong>My Library</strong>. Sharing and right-click copying are disabled!`;
+        else if (lower.includes('track') || lower.includes('order')) fallback = `Open the <strong>My Library</strong> tab at the top to view your purchased items and license keys. Need help? Call <strong>7600021889</strong>.`;
+        appendChatMessage(fallback);
+      }
+    }
+
+    // Initialize Application
+    window.addEventListener('DOMContentLoaded', () => {
+      renderCatalog();
+      renderCart();
+      updateNotifBadges();
+      updateOwnerButtonUI();
+      initDraggableChat();
+
+      // Hidden shortcut: press Ctrl + Shift + L to open Tov Hub Sign In
+      window.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'l') {
+          e.preventDefault();
+          switchTab('admin');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
